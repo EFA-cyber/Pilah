@@ -17,6 +17,7 @@ import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -62,13 +63,17 @@ class DefaultReviewRepository @Inject constructor(
         quarantineDao.observeByStatus(QuarantineStatus.ACTIVE),
     ) { files, classifications, corrections, quarantined ->
         val classificationByFileId = classifications.associateBy { it.fileId }
-        val latestCorrectionByFileId = corrections.groupBy { it.fileId }.mapValues { it.value.first() }
+        val latestCorrectionByFileId = corrections
+            .groupBy { it.fileId }
+            .mapValues { (_, list) -> list.maxByOrNull { it.correctedAt } }
         val quarantinedFileIds = quarantined.map { it.fileId }.toSet()
 
         val items = files.mapNotNull { file ->
             if (file.id in quarantinedFileIds) return@mapNotNull null
-            val classification = classificationByFileId[file.id]?.toDomain() ?: return@mapNotNull null
-            val effectiveCategory = latestCorrectionByFileId[file.id]?.userCategory ?: classification.category
+            val classEntity = classificationByFileId[file.id] ?: return@mapNotNull null
+            val classification = runCatching { classEntity.toDomain() }.getOrNull() ?: return@mapNotNull null
+            val correction = latestCorrectionByFileId[file.id]
+            val effectiveCategory = correction?.userCategory ?: classification.category
             if (effectiveCategory != category) return@mapNotNull null
 
             val fileItem = file.toDomain()
@@ -80,9 +85,17 @@ class DefaultReviewRepository @Inject constructor(
             )
         }
 
-        when (category) {
+        val sorted = when (category) {
             FileCategory.PENTING -> items.sortedByDescending { it.classification.importanceScore }
             else -> items.sortedBy { it.classification.importanceScore }
         }
-    }.flowOn(dispatchers.default)
+        // Batasi 500 item per tab agar tidak OOM saat ada ribuan file
+        sorted.take(MAX_ITEMS_PER_TAB)
+    }
+        .catch { emit(emptyList()) }
+        .flowOn(dispatchers.default)
+
+    private companion object {
+        const val MAX_ITEMS_PER_TAB = 500
+    }
 }
