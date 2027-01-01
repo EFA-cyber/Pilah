@@ -48,12 +48,12 @@ class DefaultApiKeyRepository @Inject constructor(
         prefs?.getString(KEY_API_KEY, null)
     }
 
-    override suspend fun setApiKey(apiKey: String) = withContext(dispatchers.io) {
-        prefs?.edit()?.putString(KEY_API_KEY, apiKey)?.apply()
+    override suspend fun setApiKey(apiKey: String) {
+        withContext(dispatchers.io) { prefs?.edit()?.putString(KEY_API_KEY, apiKey)?.apply() }
     }
 
-    override suspend fun clearApiKey() = withContext(dispatchers.io) {
-        prefs?.edit()?.remove(KEY_API_KEY)?.apply()
+    override suspend fun clearApiKey() {
+        withContext(dispatchers.io) { prefs?.edit()?.remove(KEY_API_KEY)?.apply() }
     }
 
     private companion object {
