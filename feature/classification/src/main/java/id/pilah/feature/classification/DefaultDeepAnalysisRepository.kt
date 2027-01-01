@@ -1,5 +1,6 @@
 package id.pilah.feature.classification
 
+import android.util.Log
 import id.pilah.core.common.DispatcherProvider
 import id.pilah.core.database.dao.ClassificationDao
 import id.pilah.core.database.dao.FileDao
@@ -35,11 +36,13 @@ class DefaultDeepAnalysisRepository @Inject constructor(
         // worker atau memblokir alur Smart Scan -> Tinjau Hasil.
         runCatching {
             if (userPreferencesRepository.observePrivacyMode().first() != PrivacyMode.DEEP_ANALYSIS) {
+                Log.d(TAG, "Analisis Mendalam dilewati: mode privasi bukan DEEP_ANALYSIS")
                 return@runCatching DeepAnalysisResult(skipped = true)
             }
 
             val apiKey = apiKeyRepository.getApiKey()
             if (apiKey.isNullOrBlank()) {
+                Log.w(TAG, "Analisis Mendalam dilewati: kunci API belum diatur")
                 return@runCatching DeepAnalysisResult(skipped = true)
             }
 
@@ -65,7 +68,10 @@ class DefaultDeepAnalysisRepository @Inject constructor(
             }
             if (inputs.isEmpty()) return@runCatching DeepAnalysisResult()
 
-            val results = runCatching { cloudClassifier.classify(inputs, apiKey) }.getOrDefault(emptyList())
+            Log.i(TAG, "Mengirim ${inputs.size} file ke Claude API untuk Analisis Mendalam…")
+            val results = runCatching { cloudClassifier.classify(inputs, apiKey) }
+                .onFailure { Log.e(TAG, "Gagal memanggil Claude API: ${it.message}", it) }
+                .getOrDefault(emptyList())
             val now = Instant.now()
             results.forEach { result ->
                 classificationDao.insert(
@@ -80,9 +86,11 @@ class DefaultDeepAnalysisRepository @Inject constructor(
                 )
             }
 
+            Log.i(TAG, "Analisis Mendalam selesai: ${results.size} file diklasifikasikan")
             DeepAnalysisResult(filesAnalyzed = results.size)
         }.getOrElse { error ->
             if (error is CancellationException) throw error
+            Log.e(TAG, "Analisis Mendalam gagal: ${error.message}", error)
             DeepAnalysisResult(skipped = true)
         }
     }
@@ -96,6 +104,7 @@ class DefaultDeepAnalysisRepository @Inject constructor(
     }
 
     private companion object {
+        const val TAG = "DeepAnalysis"
         const val MAX_SNIPPET_CHARS = 2_000
     }
 }

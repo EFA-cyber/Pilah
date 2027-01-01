@@ -3,7 +3,9 @@ package id.pilah.feature.scan
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
@@ -58,8 +60,12 @@ class ScanViewModel @Inject constructor(
         val classificationRequest = OneTimeWorkRequestBuilder<ClassificationWorker>()
             .addTag(ClassificationWorker.TAG)
             .build()
+        val networkConstraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
         val deepAnalysisRequest = OneTimeWorkRequestBuilder<DeepAnalysisWorker>()
             .addTag(DeepAnalysisWorker.TAG)
+            .setConstraints(networkConstraints)
             .build()
 
         workManager
