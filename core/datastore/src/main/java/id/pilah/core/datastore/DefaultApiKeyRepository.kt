@@ -2,6 +2,7 @@ package id.pilah.core.datastore
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKeys
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -45,11 +46,21 @@ class DefaultApiKeyRepository @Inject constructor(
     }
 
     override suspend fun getApiKey(): String? = withContext(dispatchers.io) {
-        prefs?.getString(KEY_API_KEY, null)
+        val raw = prefs?.getString(KEY_API_KEY, null)
+        val result = raw?.takeIf { it.isNotBlank() }
+        Log.d(TAG, "getApiKey: prefsNull=${prefs == null} rawLen=${raw?.length} result=${if (result != null) "SET" else "NULL"}")
+        result
     }
 
     override suspend fun setApiKey(apiKey: String) {
-        withContext(dispatchers.io) { prefs?.edit()?.putString(KEY_API_KEY, apiKey)?.apply() }
+        if (apiKey.isBlank()) {
+            Log.w(TAG, "setApiKey: ignoring blank key")
+            return
+        }
+        withContext(dispatchers.io) {
+            prefs?.edit()?.putString(KEY_API_KEY, apiKey)?.apply()
+            Log.d(TAG, "setApiKey: saved key (${apiKey.length} chars)")
+        }
     }
 
     override suspend fun clearApiKey() {
@@ -57,6 +68,7 @@ class DefaultApiKeyRepository @Inject constructor(
     }
 
     private companion object {
+        const val TAG = "ApiKeyRepo"
         const val PREFS_FILE_NAME = "secure_api_key_prefs"
         const val KEY_API_KEY = "claude_api_key"
     }

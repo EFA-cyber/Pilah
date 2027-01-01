@@ -143,7 +143,7 @@ fun OnboardingScreen(
             OnboardingStep.API_KEY -> ApiKeyStep(
                 hasApiKey = hasApiKey,
                 onSimpan = { key ->
-                    settingsViewModel.setApiKey(key)
+                    if (key.isNotBlank()) settingsViewModel.setApiKey(key)
                     onMulai()
                 },
                 onLewati = onMulai,
