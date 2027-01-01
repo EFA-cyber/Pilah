@@ -12,4 +12,14 @@
     <string name="privacy_mode_on_device_description">Seluruh pemindaian dan klasifikasi berjalan secara lokal. Tidak ada data file yang dikirim ke luar perangkat.</string>
     <string name="privacy_mode_deep_analysis_title">Analisis Mendalam</string>
     <string name="privacy_mode_deep_analysis_description">File berkategori Ambigu dapat dikirim ke layanan Cloud AI agar klasifikasinya lebih akurat. Memerlukan kunci API.</string>
+
+    <!-- API Key step -->
+    <string name="screen_api_key_title">Aktifkan AI</string>
+    <string name="screen_api_key_subtitle">Masukkan kunci API Claude untuk mengaktifkan analisis mendalam. Kunci disimpan terenkripsi di perangkat Anda.</string>
+    <string name="screen_api_key_label">Kunci API Claude</string>
+    <string name="screen_api_key_hint">sk-ant-api03-…</string>
+    <string name="screen_api_key_note">Dapatkan kunci di console.anthropic.com › API Keys</string>
+    <string name="screen_api_key_cta">Simpan &amp; Aktifkan AI</string>
+    <string name="screen_api_key_skip">Lewati, tambahkan nanti di Pengaturan</string>
+    <string name="screen_api_key_saved">Kunci API tersimpan. AI aktif.</string>
 </resources>
