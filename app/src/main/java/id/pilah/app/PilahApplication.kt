@@ -29,6 +29,7 @@ class PilahApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        installOkHttpExceptionGuard()
         createNotificationChannels()
         val request = PeriodicWorkRequestBuilder<QuarantinePurgeWorker>(1, TimeUnit.DAYS).build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
@@ -36,6 +37,17 @@ class PilahApplication : Application(), Configuration.Provider {
             ExistingPeriodicWorkPolicy.KEEP,
             request,
         )
+    }
+
+    private fun installOkHttpExceptionGuard() {
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            if (thread.name.contains("OkHttp") && throwable is SecurityException) {
+                android.util.Log.w("Pilah", "OkHttp network blocked (suppressed): ${throwable.message}")
+            } else {
+                defaultHandler?.uncaughtException(thread, throwable)
+            }
+        }
     }
 
     private fun createNotificationChannels() {
