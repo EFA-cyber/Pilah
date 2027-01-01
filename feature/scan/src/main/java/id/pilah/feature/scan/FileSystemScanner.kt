@@ -37,7 +37,7 @@ class FileSystemScanner @Inject constructor(
         val children = directory.listFiles() ?: return
         for (child in children) {
             when {
-                child.isHidden -> continue
+                child.isDirectory && child.name.lowercase() in SKIP_DIRS -> continue
                 child.isDirectory -> emitFilesIn(child)
                 child.isFile -> emit(child.toFileItem())
             }
@@ -73,5 +73,10 @@ class FileSystemScanner @Inject constructor(
 
     private companion object {
         const val ANDROID_DATA_SEGMENT = "/Android/data"
+
+        val SKIP_DIRS = setOf(
+            ".thumbnails", ".nomedia", ".trashed",
+            "proc", "sys", "dev",
+        )
     }
 }

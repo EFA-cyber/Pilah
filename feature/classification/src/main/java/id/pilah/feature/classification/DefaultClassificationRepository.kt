@@ -59,7 +59,7 @@ class DefaultClassificationRepository @Inject constructor(
 
     /** Pra-hitung sinyal lintas-file yang cepat: duplikat hash dan APK terinstal (tanpa blur). */
     private fun buildFastContext(files: List<FileEntity>, now: Instant): RuleContext {
-        val duplicateOfOriginalName = files
+        val duplicateFromHash = files
             .filter { it.hash != null }
             .groupBy { it.hash }
             .values
@@ -68,7 +68,25 @@ class DefaultClassificationRepository @Inject constructor(
                 val original = group.minBy { it.createdAt }
                 group.filterNot { it.path == original.path }.map { it.path to original.name }
             }
-            .toMap()
+
+        // Deteksi duplikat gambar berdasarkan ukuran + nama dasar yang sama (tanpa hash)
+        val duplicateFromSize = files
+            .filter { it.type in IMAGE_EXTENSIONS && it.hash == null }
+            .groupBy { it.sizeBytes }
+            .values
+            .filter { it.size > 1 }
+            .flatMap { group ->
+                val byBaseName = group.groupBy { stripCopySuffix(it.name) }
+                byBaseName.values
+                    .filter { it.size > 1 }
+                    .flatMap { sameBase ->
+                        val original = sameBase.minBy { it.createdAt }
+                        sameBase.filterNot { it.path == original.path }
+                            .map { it.path to original.name }
+                    }
+            }
+
+        val duplicateOfOriginalName = (duplicateFromHash + duplicateFromSize).toMap()
 
         val installedApkPaths = files
             .asSequence()
@@ -84,6 +102,13 @@ class DefaultClassificationRepository @Inject constructor(
             blurVariance = emptyMap(), // diisi per-file di loop classify
         )
     }
+
+    /** Hilangkan suffix salinan dari nama: "(1)", " copy", "_copy", dsb. */
+    private fun stripCopySuffix(name: String): String =
+        name.substringBeforeLast('.')
+            .replace(Regex("""[\s_-]?\(\d+\)$"""), "")
+            .replace(Regex("""[\s_-]copy$""", RegexOption.IGNORE_CASE), "")
+            .trim()
 
     private companion object {
         val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "heic", "webp")
