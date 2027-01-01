@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -43,6 +44,7 @@ internal fun SwipeableReviewCard(
     targetCategory: FileCategory,
     onSwiped: (FileCategory) -> Unit,
     onClick: () -> Unit,
+    onInfo: () -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
     val dismissState = rememberSwipeToDismissBoxState(
@@ -79,12 +81,12 @@ internal fun SwipeableReviewCard(
             }
         },
     ) {
-        ReviewCard(item = item, onClick = onClick, onDelete = onDelete)
+        ReviewCard(item = item, onClick = onClick, onInfo = onInfo, onDelete = onDelete)
     }
 }
 
 @Composable
-private fun ReviewCard(item: ReviewItem, onClick: () -> Unit, onDelete: (() -> Unit)? = null) {
+private fun ReviewCard(item: ReviewItem, onClick: () -> Unit, onInfo: () -> Unit, onDelete: (() -> Unit)? = null) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -125,6 +127,15 @@ private fun ReviewCard(item: ReviewItem, onClick: () -> Unit, onDelete: (() -> U
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            // Tombol info — selalu tampil
+            IconButton(onClick = onInfo) {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = "Detail",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 

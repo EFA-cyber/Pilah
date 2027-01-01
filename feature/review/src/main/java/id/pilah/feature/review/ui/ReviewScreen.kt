@@ -1,5 +1,10 @@
 package id.pilah.feature.review.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.webkit.MimeTypeMap
+import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,13 +42,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import id.pilah.core.designsystem.theme.PilahGreen
 import id.pilah.core.model.FileCategory
 import id.pilah.feature.review.ReviewItem
 import id.pilah.feature.review.ReviewViewModel
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,6 +62,7 @@ fun ReviewScreen(
     val penting by viewModel.penting.collectAsState()
     val layakDihapus by viewModel.layakDihapus.collectAsState()
     val deleteResult by viewModel.deleteResult.collectAsState()
+    val context = LocalContext.current
 
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     var detailItem by remember { mutableStateOf<ReviewItem?>(null) }
@@ -128,7 +137,8 @@ fun ReviewScreen(
                             item = item,
                             targetCategory = targetCategory,
                             onSwiped = { newCategory -> viewModel.correctCategory(item, newCategory) },
-                            onClick = { detailItem = item },
+                            onClick = { openFile(context, item.file.path) },
+                            onInfo = { detailItem = item },
                             onDelete = { confirmDeleteItem = item },
                         )
                     }
@@ -183,6 +193,32 @@ fun ReviewScreen(
             history = history,
             onDismiss = { detailItem = null },
         )
+    }
+}
+
+private fun openFile(context: Context, path: String) {
+    val file = File(path)
+    if (!file.exists()) {
+        Toast.makeText(context, "File tidak ditemukan", Toast.LENGTH_SHORT).show()
+        return
+    }
+    val ext = file.extension.lowercase()
+    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+    val uri = try {
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    } catch (e: Exception) {
+        Toast.makeText(context, "Tidak dapat membuka: ${e.message}", Toast.LENGTH_SHORT).show()
+        return
+    }
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, mime)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+        context.startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, "Tidak ada aplikasi untuk membuka file .$ext", Toast.LENGTH_SHORT).show()
     }
 }
 
