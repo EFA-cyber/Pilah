@@ -37,6 +37,7 @@ fun PilahNavHost(navController: NavHostController = rememberNavController()) {
         composable(PilahDestination.REVIEW.route) {
             ReviewScreen(
                 onLanjut = { navController.navigate(PilahDestination.FOLDERING.route) },
+                onBukaPengaturan = { navController.navigate(PilahDestination.SETTINGS.route) },
             )
         }
         composable(PilahDestination.FOLDERING.route) {

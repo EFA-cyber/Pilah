@@ -15,6 +15,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,11 +52,13 @@ import id.pilah.feature.review.ReviewViewModel
 @Composable
 fun ReviewScreen(
     onLanjut: () -> Unit,
+    onBukaPengaturan: () -> Unit = {},
     viewModel: ReviewViewModel = hiltViewModel(),
 ) {
     val penting by viewModel.penting.collectAsState()
     val layakDihapus by viewModel.layakDihapus.collectAsState()
     val deleteResult by viewModel.deleteResult.collectAsState()
+    val isAiConfigured by viewModel.isAiConfigured.collectAsState()
     val context = LocalContext.current
 
     var selectedTab by rememberSaveable { mutableStateOf(0) }
@@ -105,6 +109,9 @@ fun ReviewScreen(
                 .padding(padding)
                 .fillMaxSize(),
         ) {
+            if (!isAiConfigured) {
+                AiBanner(onBukaPengaturan = onBukaPengaturan)
+            }
             TabRow(selectedTabIndex = selectedTab) {
                 Tab(
                     selected = selectedTab == 0,
@@ -186,6 +193,40 @@ fun ReviewScreen(
             history = history,
             onDismiss = { detailItem = null },
         )
+    }
+}
+
+@Composable
+private fun AiBanner(onBukaPengaturan: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Aktifkan AI untuk hasil lebih akurat",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Text(
+                    text = "File ambigu dapat dianalisis Claude AI. Masuk Pengaturan → Analisis Mendalam → masukkan kunci API.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            TextButton(onClick = onBukaPengaturan) {
+                Text("Atur", color = MaterialTheme.colorScheme.primary)
+            }
+        }
     }
 }
 
