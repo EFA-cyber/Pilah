@@ -1,12 +1,7 @@
 package id.pilah.feature.review.ui
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.webkit.MimeTypeMap
-import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,12 +33,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import id.pilah.core.model.Classification
 import id.pilah.feature.review.ReviewItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /** Bottom sheet detail file: pratinjau, metadata lengkap, dan riwayat klasifikasi (PRD §4). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,7 +59,7 @@ internal fun FileDetailSheet(
             Spacer(modifier = Modifier.height(12.dp))
 
             Button(
-                onClick = { openFileFromSheet(context, item.file.path) },
+                onClick = { openFile(context, item.file.path) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Buka File")
@@ -176,32 +169,6 @@ private fun decodeSampledBitmap(path: String): Bitmap? {
 
     val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
     return BitmapFactory.decodeFile(path, options)
-}
-
-private fun openFileFromSheet(context: Context, path: String) {
-    val file = File(path)
-    if (!file.exists()) {
-        Toast.makeText(context, "File tidak ditemukan", Toast.LENGTH_SHORT).show()
-        return
-    }
-    val ext = file.extension.lowercase()
-    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
-    val uri = try {
-        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-    } catch (e: Exception) {
-        Toast.makeText(context, "Tidak dapat membuka file", Toast.LENGTH_SHORT).show()
-        return
-    }
-    val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, mime)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    try {
-        context.startActivity(intent)
-    } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, "Tidak ada aplikasi untuk membuka .$ext", Toast.LENGTH_SHORT).show()
-    }
 }
 
 private const val PREVIEW_DIMENSION = 512
