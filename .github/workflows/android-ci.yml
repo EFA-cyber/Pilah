@@ -53,3 +53,19 @@ jobs:
           name: pilah-desktop
           path: desktop/build/distributions/*.zip
           retention-days: 14
+
+      - name: Create or update pre-release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-build
+          name: "Pilah – Build Terbaru"
+          prerelease: true
+          body: |
+            Build otomatis dari branch `${{ github.ref_name }}` — commit `${{ github.sha }}`.
+
+            **Download APK:** klik `app-debug.apk` di bawah.
+          files: |
+            app/build/outputs/apk/debug/*.apk
+            cli/build/distributions/*.zip
+            desktop/build/distributions/*.zip
