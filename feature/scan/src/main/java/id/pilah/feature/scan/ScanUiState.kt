@@ -28,7 +28,8 @@ internal fun List<WorkInfo>.toScanUiState(): ScanUiState {
     val scanInfo = firstOrNull { ScanWorker.TAG in it.tags }
     val classificationInfo = firstOrNull { ClassificationWorker.TAG in it.tags }
     val deepAnalysisInfo = firstOrNull { DeepAnalysisWorker.TAG in it.tags }
-    val isDone = isNotEmpty() && all { it.state == WorkInfo.State.SUCCEEDED }
+    // isDone begitu ClassificationWorker sukses — DeepAnalysis boleh masih jalan di background
+    val isDone = classificationInfo?.state == WorkInfo.State.SUCCEEDED
     val isFailed = any { it.state == WorkInfo.State.FAILED || it.state == WorkInfo.State.CANCELLED }
 
     // Jika ClassificationWorker selesai dan DeepAnalysisWorker sedang berjalan → fase DEEP_ANALYZING

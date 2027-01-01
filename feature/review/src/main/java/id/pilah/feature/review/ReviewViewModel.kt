@@ -7,8 +7,10 @@ import id.pilah.core.model.Classification
 import id.pilah.core.model.FileCategory
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -26,10 +28,28 @@ class ReviewViewModel @Inject constructor(
     /** Riwayat klasifikasi untuk satu file, dipakai bottom sheet detail. */
     fun history(fileId: Long): Flow<List<Classification>> = reviewRepository.observeHistory(fileId)
 
+    private val _deleteResult = MutableStateFlow<DeleteResult?>(null)
+    val deleteResult: StateFlow<DeleteResult?> = _deleteResult.asStateFlow()
+
     /** Geser kategori [item] hasil koreksi swipe pengguna (PRD §4). */
     fun correctCategory(item: ReviewItem, newCategory: FileCategory) {
         viewModelScope.launch {
             reviewRepository.correctCategory(item, newCategory)
         }
+    }
+
+    /** Hapus file dari disk dan database, tampilkan konfirmasi. */
+    fun deleteFile(item: ReviewItem) {
+        viewModelScope.launch {
+            val success = reviewRepository.deleteFile(item)
+            _deleteResult.value = if (success) DeleteResult.Success(item.file.name) else DeleteResult.Failed(item.file.name)
+        }
+    }
+
+    fun clearDeleteResult() { _deleteResult.value = null }
+
+    sealed interface DeleteResult {
+        data class Success(val name: String) : DeleteResult
+        data class Failed(val name: String) : DeleteResult
     }
 }

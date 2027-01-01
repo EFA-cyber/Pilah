@@ -2,6 +2,7 @@ package id.pilah.feature.review
 
 import id.pilah.core.common.DispatcherProvider
 import id.pilah.core.common.FolderSuggester
+import java.io.File as JavaFile
 import id.pilah.core.database.dao.ClassificationDao
 import id.pilah.core.database.dao.FileDao
 import id.pilah.core.database.dao.QuarantineDao
@@ -14,6 +15,7 @@ import id.pilah.core.model.QuarantineStatus
 import id.pilah.core.model.UserCorrection
 import java.time.Instant
 import javax.inject.Inject
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -45,6 +47,12 @@ class DefaultReviewRepository @Inject constructor(
             ).toEntity(),
         )
         ruleWeightsAdjuster.adjust(item.classification.reason, item.effectiveCategory, newCategory)
+    }
+
+    override suspend fun deleteFile(item: ReviewItem): Boolean = withContext(dispatchers.io) {
+        val deleted = JavaFile(item.file.path).delete()
+        if (deleted) fileDao.deleteById(item.file.id)
+        deleted
     }
 
     private fun observeReviewItems(category: FileCategory): Flow<List<ReviewItem>> = combine(

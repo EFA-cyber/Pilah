@@ -14,8 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -25,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.pilah.core.model.FileCategory
@@ -38,6 +43,7 @@ internal fun SwipeableReviewCard(
     targetCategory: FileCategory,
     onSwiped: (FileCategory) -> Unit,
     onClick: () -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
@@ -73,12 +79,12 @@ internal fun SwipeableReviewCard(
             }
         },
     ) {
-        ReviewCard(item = item, onClick = onClick)
+        ReviewCard(item = item, onClick = onClick, onDelete = onDelete)
     }
 }
 
 @Composable
-private fun ReviewCard(item: ReviewItem, onClick: () -> Unit) {
+private fun ReviewCard(item: ReviewItem, onClick: () -> Unit, onDelete: (() -> Unit)? = null) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -121,12 +127,21 @@ private fun ReviewCard(item: ReviewItem, onClick: () -> Unit) {
                 )
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Text(
-                text = "${item.classification.importanceScore}",
-                style = MaterialTheme.typography.titleMedium,
-            )
+            if (onDelete != null) {
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Hapus",
+                        tint = Color(0xFFD32F2F),
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "${item.classification.importanceScore}",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
         }
     }
 }

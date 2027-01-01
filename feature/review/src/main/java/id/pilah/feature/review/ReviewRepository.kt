@@ -18,4 +18,7 @@ interface ReviewRepository {
 
     /** Mencatat koreksi pengguna ke `user_corrections` dan menyesuaikan bobot rule engine secara heuristik. */
     suspend fun correctCategory(item: ReviewItem, newCategory: FileCategory)
+
+    /** Hapus file dari disk dan database. Kembalikan true jika berhasil. */
+    suspend fun deleteFile(item: ReviewItem): Boolean
 }
