@@ -36,9 +36,9 @@ class DefaultApiKeyRepository @Inject constructor(
     override fun observeHasApiKey(): Flow<Boolean> {
         val p = prefs ?: return flowOf(false)
         return callbackFlow {
-            trySend(p.contains(KEY_API_KEY))
+            trySend(!p.getString(KEY_API_KEY, null).isNullOrBlank())
             val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                if (key == KEY_API_KEY) trySend(p.contains(KEY_API_KEY))
+                if (key == KEY_API_KEY) trySend(!p.getString(KEY_API_KEY, null).isNullOrBlank())
             }
             p.registerOnSharedPreferenceChangeListener(listener)
             awaitClose { p.unregisterOnSharedPreferenceChangeListener(listener) }
