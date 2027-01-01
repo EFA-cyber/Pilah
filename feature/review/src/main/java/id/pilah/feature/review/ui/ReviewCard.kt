@@ -125,7 +125,7 @@ private fun ReviewCard(item: ReviewItem, onClick: () -> Unit, onInfo: () -> Unit
                     text = item.classification.reason,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

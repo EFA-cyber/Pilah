@@ -53,7 +53,14 @@ class DefaultRuleEngine @Inject constructor() : RuleEngine {
             score <= LAYAK_DIHAPUS_THRESHOLD -> FileCategory.LAYAK_DIHAPUS
             else -> FileCategory.AMBIGU
         }
-        val reason = signals.maxByOrNull { abs(it.delta) }?.reason ?: DEFAULT_REASON
+        val reason = when {
+            signals.isEmpty() -> DEFAULT_REASON
+            signals.size == 1 -> signals[0].reason
+            else -> {
+                // Tampilkan semua alasan, diurutkan dari yang paling berpengaruh
+                signals.sortedByDescending { abs(it.delta) }.joinToString(" • ") { it.reason }
+            }
+        }
 
         return ClassificationResult(score = score, category = category, reason = reason)
     }
@@ -62,18 +69,18 @@ class DefaultRuleEngine @Inject constructor() : RuleEngine {
 
     private fun duplicateSignal(file: FileItem, context: RuleContext, weights: RuleWeights): RuleSignal? {
         val originalName = context.duplicateOfOriginalName[file.path] ?: return null
-        return RuleSignal(weights.duplicateDelta, "Duplikat dari \"$originalName\"")
+        return RuleSignal(weights.duplicateDelta, "File ini duplikat dari \"$originalName\" — file aslinya masih ada, salinan ini aman dihapus")
     }
 
     private fun duplicateNamePatternSignal(file: FileItem, weights: RuleWeights): RuleSignal? {
         if (!DUPLICATE_NAME_REGEX.containsMatchIn(file.name)) return null
-        return RuleSignal(weights.duplicateNamePatternDelta, "Nama menunjukkan salinan file")
+        return RuleSignal(weights.duplicateNamePatternDelta, "Nama file mengandung tanda salinan seperti (1), (2), atau 'copy' — kemungkinan duplikat yang tidak diperlukan")
     }
 
     private fun trashFolderSignal(file: FileItem, weights: RuleWeights): RuleSignal? {
         val lower = file.path.lowercase()
         if (TRASH_FOLDERS.none { lower.contains(it) }) return null
-        return RuleSignal(weights.trashFolderDelta, "File di folder sampah")
+        return RuleSignal(weights.trashFolderDelta, "File berada di folder sampah/trash — sudah ditandai untuk dihapus, aman untuk dihapus permanen")
     }
 
     private fun thumbnailSignal(file: FileItem, weights: RuleWeights): RuleSignal? {
@@ -81,18 +88,18 @@ class DefaultRuleEngine @Inject constructor() : RuleEngine {
         if (!lower.contains("/.thumbnail") && !lower.contains("thumbdata") &&
             !lower.contains("/.cache") && !lower.contains("/cache/")
         ) return null
-        return RuleSignal(weights.thumbnailDelta, "File thumbnail atau cache sistem")
+        return RuleSignal(weights.thumbnailDelta, "File thumbnail atau cache yang dibuat otomatis oleh sistem — akan dibuat ulang sendiri, aman dihapus")
     }
 
     private fun androidCacheSignal(file: FileItem, weights: RuleWeights): RuleSignal? {
         val lower = file.path.lowercase()
         if (!lower.contains("/android/data/") && !lower.contains("/android/obb/")) return null
-        return RuleSignal(weights.androidCacheDelta, "File cache/data aplikasi")
+        return RuleSignal(weights.androidCacheDelta, "File data/cache aplikasi di folder Android/data — bisa dibersihkan dari Pengaturan › Aplikasi tanpa efek permanen")
     }
 
     private fun tempFileSignal(file: FileItem, weights: RuleWeights): RuleSignal? {
         if (file.type.lowercase() !in TEMP_EXTENSIONS) return null
-        return RuleSignal(weights.tempFileDelta, "File sementara atau log sistem")
+        return RuleSignal(weights.tempFileDelta, "File sementara (.tmp/.log/.bak) yang dibuat aplikasi — tidak dibutuhkan dan aman dihapus")
     }
 
     private fun whatsappSentStatusSignal(file: FileItem, weights: RuleWeights): RuleSignal? {
@@ -100,7 +107,7 @@ class DefaultRuleEngine @Inject constructor() : RuleEngine {
         if (WHATSAPP_JUNK_FOLDERS.none { lower.contains(it) } &&
             TELEGRAM_JUNK_FOLDERS.none { lower.contains(it) }
         ) return null
-        return RuleSignal(weights.whatsappSentStatusDelta, "File terkirim/status media sosial")
+        return RuleSignal(weights.whatsappSentStatusDelta, "Media yang sudah Anda kirim lewat WA/Telegram, atau status WA — salinan di HP tidak diperlukan lagi")
     }
 
     private fun whatsappOldReceivedSignal(file: FileItem, context: RuleContext, weights: RuleWeights): RuleSignal? {
@@ -108,7 +115,8 @@ class DefaultRuleEngine @Inject constructor() : RuleEngine {
         if (WHATSAPP_RECEIVED_FOLDERS.none { lower.contains(it) }) return null
         if (!isOlderThan(file.createdAt, context.now, weights.whatsappOldDays)) return null
         if (file.lastOpened != null) return null
-        return RuleSignal(weights.whatsappOldReceivedDelta, "Media WA/Telegram lama, tidak dibuka")
+        val date = file.createdAt.atZone(ZoneId.systemDefault()).format(DATE_FORMATTER)
+        return RuleSignal(weights.whatsappOldReceivedDelta, "Media WA/Telegram diterima sejak $date dan tidak pernah dibuka — kemungkinan sudah tidak diperlukan")
     }
 
     private fun socialMediaOldVideoSignal(file: FileItem, context: RuleContext, weights: RuleWeights): RuleSignal? {
@@ -116,7 +124,8 @@ class DefaultRuleEngine @Inject constructor() : RuleEngine {
         val lower = file.path.lowercase()
         if (SOCIAL_MEDIA_FOLDERS.none { lower.contains(it) }) return null
         if (!isOlderThan(file.createdAt, context.now, weights.whatsappOldDays)) return null
-        return RuleSignal(weights.socialMediaVideoOldDelta, "Video media sosial lama")
+        val date = file.createdAt.atZone(ZoneId.systemDefault()).format(DATE_FORMATTER)
+        return RuleSignal(weights.socialMediaVideoOldDelta, "Video dari media sosial yang diterima sejak $date — sudah lama, pertimbangkan untuk dihapus jika tidak penting")
     }
 
     private fun oldScreenshotSignal(file: FileItem, context: RuleContext, weights: RuleWeights): RuleSignal? {
@@ -124,74 +133,76 @@ class DefaultRuleEngine @Inject constructor() : RuleEngine {
         if (!isInFolder(file.path, "screenshot")) return null
         if (!isOlderThan(file.createdAt, context.now, weights.oldFileThresholdDays)) return null
         val date = file.createdAt.atZone(ZoneId.systemDefault()).format(DATE_FORMATTER)
-        return RuleSignal(weights.oldScreenshotDelta, "Screenshot lama, tidak dibuka sejak $date")
+        return RuleSignal(weights.oldScreenshotDelta, "Screenshot yang diambil pada $date dan tidak pernah dibuka sejak saat itu — kemungkinan sudah tidak diperlukan")
     }
 
     private fun installedApkSignal(file: FileItem, context: RuleContext, weights: RuleWeights): RuleSignal? {
         if (file.type != "apk" || file.path !in context.installedApkPaths) return null
-        return RuleSignal(weights.installedApkDelta, "APK sudah terinstal")
+        return RuleSignal(weights.installedApkDelta, "File installer APK ini sudah terinstal di HP — file installer-nya tidak diperlukan lagi (hapus manual lewat manajer file)")
     }
 
     private fun oldUninstalledApkSignal(file: FileItem, context: RuleContext, weights: RuleWeights): RuleSignal? {
         if (file.type != "apk") return null
         if (file.path in context.installedApkPaths) return null
         if (!isOlderThan(file.createdAt, context.now, weights.apkOldDays)) return null
-        return RuleSignal(weights.oldUninstalledApkDelta, "APK lama tidak terinstal")
+        val date = file.createdAt.atZone(ZoneId.systemDefault()).format(DATE_FORMATTER)
+        return RuleSignal(weights.oldUninstalledApkDelta, "File APK yang diunduh pada $date dan aplikasinya tidak terinstal di HP — kemungkinan sudah tidak diperlukan")
     }
 
     private fun unopenedDownloadSignal(file: FileItem, context: RuleContext, weights: RuleWeights): RuleSignal? {
         if (file.lastOpened != null) return null
         if (!isInFolder(file.path, "download")) return null
         if (!isOlderThan(file.createdAt, context.now, weights.oldFileThresholdDays)) return null
-        return RuleSignal(weights.unopenedDownloadDelta, "File unduhan, belum pernah dibuka")
+        val date = file.createdAt.atZone(ZoneId.systemDefault()).format(DATE_FORMATTER)
+        return RuleSignal(weights.unopenedDownloadDelta, "File diunduh pada $date dan tidak pernah dibuka setelah itu — kemungkinan sudah terlupakan")
     }
 
     private fun noExtensionSmallSignal(file: FileItem, weights: RuleWeights): RuleSignal? {
         if (file.type.isNotEmpty() && file.type != "unknown") return null
         if (file.sizeBytes > weights.smallFileSizeBytes) return null
-        return RuleSignal(weights.noExtensionSmallDelta, "File kecil tanpa ekstensi")
+        return RuleSignal(weights.noExtensionSmallDelta, "File sangat kecil tanpa ekstensi yang dikenali — kemungkinan sisa/sampah dari aplikasi")
     }
 
     private fun blurryPhotoSignal(file: FileItem, context: RuleContext, weights: RuleWeights): RuleSignal? {
         val variance = context.blurVariance[file.path] ?: return null
         if (variance >= weights.blurVarianceThreshold) return null
-        return RuleSignal(weights.blurryPhotoDelta, "Foto terdeteksi buram")
+        return RuleSignal(weights.blurryPhotoDelta, "Foto terdeteksi buram atau tidak fokus — pertimbangkan hapus jika ada foto lain yang lebih jelas")
     }
 
     // ─── Sinyal positif ──────────────────────────────────────────────────────
 
     private fun importantNameSignal(file: FileItem, weights: RuleWeights): RuleSignal? {
         if (!IMPORTANT_NAME_REGEX.containsMatchIn(file.name)) return null
-        return RuleSignal(weights.importantNameDelta, "Nama file menunjukkan dokumen penting")
+        return RuleSignal(weights.importantNameDelta, "Nama file mengandung kata dokumen penting (KTP/ijazah/kontrak/dll) — disarankan disimpan")
     }
 
     private fun importantFolderSignal(file: FileItem, weights: RuleWeights): RuleSignal? {
         if (IMPORTANT_FOLDER_KEYWORDS.none { file.path.lowercase().contains(it) }) return null
-        return RuleSignal(weights.importantFolderDelta, "Tersimpan di folder penting")
+        return RuleSignal(weights.importantFolderDelta, "Tersimpan di folder yang ditandai penting oleh pengguna")
     }
 
     private fun recentCameraPhotoSignal(file: FileItem, context: RuleContext, weights: RuleWeights): RuleSignal? {
         if (!isInFolder(file.path, "dcim") && !isInFolder(file.path, "camera")) return null
         if (file.type.lowercase() !in MEMORY_EXTENSIONS) return null
         if (isOlderThan(file.createdAt, context.now, RECENT_PHOTO_DAYS)) return null
-        return RuleSignal(weights.recentCameraPhotoDelta, "Foto/video kamera terbaru")
+        return RuleSignal(weights.recentCameraPhotoDelta, "Foto/video dari kamera yang baru diambil — masih segar, disarankan disimpan")
     }
 
     private fun memoryPhotoSignal(file: FileItem, weights: RuleWeights): RuleSignal? {
         if (!isInFolder(file.path, "dcim") || file.type.lowercase() !in MEMORY_EXTENSIONS) return null
-        return RuleSignal(weights.memoryPhotoDelta, "Foto kenangan dari kamera")
+        return RuleSignal(weights.memoryPhotoDelta, "Foto/video dari kamera HP — kemungkinan kenangan pribadi yang penting")
     }
 
     private fun officialDocumentSignal(file: FileItem, weights: RuleWeights): RuleSignal? {
         if (file.type.lowercase() !in DOCUMENT_EXTENSIONS) return null
-        return RuleSignal(weights.officialDocumentDelta, "File dokumen resmi")
+        return RuleSignal(weights.officialDocumentDelta, "Format file dokumen resmi (PDF/Word/Excel) — disarankan diperiksa sebelum dihapus")
     }
 
     private fun voiceRecordingSignal(file: FileItem, weights: RuleWeights): RuleSignal? {
         val lower = file.path.lowercase()
         if (VOICE_RECORDING_FOLDERS.none { lower.contains(it) }) return null
         if (file.type.lowercase() !in AUDIO_EXTENSIONS) return null
-        return RuleSignal(weights.voiceRecordingDelta, "Rekaman suara pribadi")
+        return RuleSignal(weights.voiceRecordingDelta, "Rekaman suara dari folder perekam — kemungkinan catatan penting pribadi")
     }
 
     // ─── Utilitas ────────────────────────────────────────────────────────────
