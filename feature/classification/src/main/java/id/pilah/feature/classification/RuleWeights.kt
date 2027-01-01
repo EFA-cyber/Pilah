@@ -10,7 +10,7 @@ data class RuleWeights(
     // ── Sinyal negatif kuat ──────────────────────────────────────────────
     val duplicateDelta: Int = -50,           // file duplikat (hash sama)
     val duplicateNamePatternDelta: Int = -35, // nama punya pola salinan: (1), copy, _copy
-    val installedApkDelta: Int = -40,        // APK sudah terpasang
+    val installedApkDelta: Int = -10,        // APK sudah terpasang (rekomendasi saja, tidak dihapus)
     val thumbnailDelta: Int = -40,           // file thumbnail/cache sistem
     val trashFolderDelta: Int = -45,         // file di folder sampah/recycle
 

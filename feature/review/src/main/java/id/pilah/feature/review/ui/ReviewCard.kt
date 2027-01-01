@@ -128,7 +128,7 @@ private fun ReviewCard(item: ReviewItem, onClick: () -> Unit, onDelete: (() -> U
                 )
             }
 
-            if (onDelete != null) {
+            if (onDelete != null && item.file.type.lowercase() != "apk") {
                 IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Default.Delete,
@@ -136,6 +136,12 @@ private fun ReviewCard(item: ReviewItem, onClick: () -> Unit, onDelete: (() -> U
                         tint = Color(0xFFD32F2F),
                     )
                 }
+            } else if (item.file.type.lowercase() == "apk" && item.classification.category == FileCategory.LAYAK_DIHAPUS) {
+                Text(
+                    text = "Rekomendasi:\nhapus manual",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFE65100),
+                )
             }
         }
     }

@@ -14,6 +14,11 @@ import kotlin.math.abs
 class DefaultRuleEngine @Inject constructor() : RuleEngine {
 
     override fun classify(file: FileItem, context: RuleContext, weights: RuleWeights): ClassificationResult {
+        // File sistem tidak pernah direkomendasikan untuk dihapus
+        if (isSystemPath(file.path)) {
+            return ClassificationResult(score = 80, category = FileCategory.PENTING, reason = "File sistem, tidak boleh dihapus")
+        }
+
         val negativeSignals = listOfNotNull(
             duplicateSignal(file, context, weights),
             duplicateNamePatternSignal(file, weights),
@@ -191,6 +196,11 @@ class DefaultRuleEngine @Inject constructor() : RuleEngine {
 
     // ─── Utilitas ────────────────────────────────────────────────────────────
 
+    private fun isSystemPath(path: String): Boolean {
+        val lower = path.lowercase()
+        return SYSTEM_PATHS.any { lower.startsWith(it) }
+    }
+
     private fun isInFolder(path: String, folder: String): Boolean = path.lowercase().contains("/$folder")
 
     private fun isOlderThan(createdAt: Instant, now: Instant, days: Long): Boolean =
@@ -274,5 +284,10 @@ class DefaultRuleEngine @Inject constructor() : RuleEngine {
         )
 
         val DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("id", "ID"))
+
+        val SYSTEM_PATHS = listOf(
+            "/system/", "/sys/", "/proc/", "/dev/",
+            "/vendor/", "/product/", "/apex/",
+        )
     }
 }
