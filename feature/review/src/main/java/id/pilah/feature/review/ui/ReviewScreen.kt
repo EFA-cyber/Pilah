@@ -40,7 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import id.pilah.core.designsystem.PilahGreen
+import id.pilah.core.designsystem.theme.PilahGreen
 import id.pilah.core.model.FileCategory
 import id.pilah.feature.review.ReviewItem
 import id.pilah.feature.review.ReviewViewModel
