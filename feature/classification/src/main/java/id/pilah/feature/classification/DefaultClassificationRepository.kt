@@ -32,9 +32,16 @@ class DefaultClassificationRepository @Inject constructor(
 
         emit(ClassificationProgress(totalFiles = files.size))
 
-        val context = buildContext(files, now)
+        // Hitung sinyal lintas-file yang cepat dulu (hanya hash + APK, tanpa blur)
+        val fastContext = buildFastContext(files, now)
 
         files.forEachIndexed { index, entity ->
+            // Blur detection dijalankan per-file agar tidak memblokir progress di awal
+            val blurVariance = if (entity.type in IMAGE_EXTENSIONS) {
+                blurDetector.varianceOf(entity.path)?.let { mapOf(entity.path to it) } ?: emptyMap()
+            } else emptyMap()
+
+            val context = fastContext.copy(blurVariance = blurVariance)
             val result = ruleEngine.classify(entity.toDomain(), context, weights)
             classificationDao.insert(
                 Classification(
@@ -50,8 +57,8 @@ class DefaultClassificationRepository @Inject constructor(
         }
     }.flowOn(dispatchers.default)
 
-    /** Pra-hitung sinyal lintas-file (duplikat, APK terinstal, kebururaman) sekali untuk seluruh hasil scan. */
-    private fun buildContext(files: List<FileEntity>, now: Instant): RuleContext {
+    /** Pra-hitung sinyal lintas-file yang cepat: duplikat hash dan APK terinstal (tanpa blur). */
+    private fun buildFastContext(files: List<FileEntity>, now: Instant): RuleContext {
         val duplicateOfOriginalName = files
             .filter { it.hash != null }
             .groupBy { it.hash }
@@ -70,17 +77,11 @@ class DefaultClassificationRepository @Inject constructor(
             .map { it.path }
             .toSet()
 
-        val blurVariance = files
-            .asSequence()
-            .filter { it.type in IMAGE_EXTENSIONS }
-            .mapNotNull { entity -> blurDetector.varianceOf(entity.path)?.let { entity.path to it } }
-            .toMap()
-
         return RuleContext(
             now = now,
             duplicateOfOriginalName = duplicateOfOriginalName,
             installedApkPaths = installedApkPaths,
-            blurVariance = blurVariance,
+            blurVariance = emptyMap(), // diisi per-file di loop classify
         )
     }
 

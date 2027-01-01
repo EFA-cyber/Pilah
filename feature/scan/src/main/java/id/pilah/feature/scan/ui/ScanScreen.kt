@@ -320,6 +320,7 @@ private fun ScanContent(
                         ScanPipelinePhase.SCANNING -> "Memindai file..."
                         ScanPipelinePhase.HASHING -> "Menganalisis duplikat..."
                         ScanPipelinePhase.CLASSIFYING -> "AI sedang mengklasifikasikan..."
+                        ScanPipelinePhase.DEEP_ANALYZING -> "AI menganalisis file ambigu..."
                     },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
@@ -332,6 +333,7 @@ private fun ScanContent(
                         ScanPipelinePhase.SCANNING -> "${uiState.filesScanned} file ditemukan"
                         ScanPipelinePhase.HASHING -> "${uiState.filesHashed} dari ${uiState.filesToHash} file"
                         ScanPipelinePhase.CLASSIFYING -> "${uiState.filesClassified} dari ${uiState.totalFiles} file"
+                        ScanPipelinePhase.DEEP_ANALYZING -> "Menghubungi Claude AI untuk keputusan akhir…"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

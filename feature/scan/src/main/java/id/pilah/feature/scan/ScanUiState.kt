@@ -2,12 +2,14 @@ package id.pilah.feature.scan
 
 import androidx.work.WorkInfo
 import id.pilah.feature.classification.ClassificationWorker
+import id.pilah.feature.classification.DeepAnalysisWorker
 
 /** Tahapan pipeline Smart Scan + Klasifikasi yang ditampilkan di [id.pilah.feature.scan.ui.ScanScreen]. */
 enum class ScanPipelinePhase {
     SCANNING,
     HASHING,
     CLASSIFYING,
+    DEEP_ANALYZING,
 }
 
 /** State UI [id.pilah.feature.scan.ui.ScanScreen], diturunkan dari [WorkInfo] [ScanWorker] dan [ClassificationWorker]. */
@@ -25,8 +27,23 @@ data class ScanUiState(
 internal fun List<WorkInfo>.toScanUiState(): ScanUiState {
     val scanInfo = firstOrNull { ScanWorker.TAG in it.tags }
     val classificationInfo = firstOrNull { ClassificationWorker.TAG in it.tags }
+    val deepAnalysisInfo = firstOrNull { DeepAnalysisWorker.TAG in it.tags }
     val isDone = isNotEmpty() && all { it.state == WorkInfo.State.SUCCEEDED }
     val isFailed = any { it.state == WorkInfo.State.FAILED || it.state == WorkInfo.State.CANCELLED }
+
+    // Jika ClassificationWorker selesai dan DeepAnalysisWorker sedang berjalan → fase DEEP_ANALYZING
+    if (classificationInfo?.state == WorkInfo.State.SUCCEEDED &&
+        deepAnalysisInfo != null && deepAnalysisInfo.state == WorkInfo.State.RUNNING
+    ) {
+        val classificationData = classificationInfo.outputData
+        return ScanUiState(
+            phase = ScanPipelinePhase.DEEP_ANALYZING,
+            filesClassified = classificationData.getInt(ClassificationWorker.KEY_FILES_CLASSIFIED, 0),
+            totalFiles = classificationData.getInt(ClassificationWorker.KEY_TOTAL_FILES, 0),
+            isDone = isDone,
+            isFailed = isFailed,
+        )
+    }
 
     if (classificationInfo != null && classificationInfo.state != WorkInfo.State.BLOCKED) {
         // Progress WorkManager dikosongkan begitu work mencapai state akhir, jadi setelah
