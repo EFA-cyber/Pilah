@@ -10,6 +10,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 
@@ -18,37 +19,41 @@ class DefaultApiKeyRepository @Inject constructor(
     private val dispatchers: DispatcherProvider,
 ) : ApiKeyRepository {
 
-    private val prefs: SharedPreferences by lazy {
-        val masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
-        EncryptedSharedPreferences.create(
-            PREFS_FILE_NAME,
-            masterKeyAlias,
-            context,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
+    private val prefs: SharedPreferences? by lazy {
+        runCatching {
+            val masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
+            EncryptedSharedPreferences.create(
+                PREFS_FILE_NAME,
+                masterKeyAlias,
+                context,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+            )
+        }.getOrNull()
     }
 
-    override fun observeHasApiKey(): Flow<Boolean> = callbackFlow {
-        trySend(prefs.contains(KEY_API_KEY))
-
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == KEY_API_KEY) trySend(prefs.contains(KEY_API_KEY))
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }.flowOn(dispatchers.io)
+    override fun observeHasApiKey(): Flow<Boolean> {
+        val p = prefs ?: return flowOf(false)
+        return callbackFlow {
+            trySend(p.contains(KEY_API_KEY))
+            val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == KEY_API_KEY) trySend(p.contains(KEY_API_KEY))
+            }
+            p.registerOnSharedPreferenceChangeListener(listener)
+            awaitClose { p.unregisterOnSharedPreferenceChangeListener(listener) }
+        }.flowOn(dispatchers.io)
+    }
 
     override suspend fun getApiKey(): String? = withContext(dispatchers.io) {
-        prefs.getString(KEY_API_KEY, null)
+        prefs?.getString(KEY_API_KEY, null)
     }
 
     override suspend fun setApiKey(apiKey: String) = withContext(dispatchers.io) {
-        prefs.edit().putString(KEY_API_KEY, apiKey).apply()
+        prefs?.edit()?.putString(KEY_API_KEY, apiKey)?.apply()
     }
 
     override suspend fun clearApiKey() = withContext(dispatchers.io) {
-        prefs.edit().remove(KEY_API_KEY).apply()
+        prefs?.edit()?.remove(KEY_API_KEY)?.apply()
     }
 
     private companion object {
