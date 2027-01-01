@@ -13,6 +13,14 @@
     <string name="privacy_mode_deep_analysis_title">Analisis Mendalam</string>
     <string name="privacy_mode_deep_analysis_description">File berkategori Ambigu dapat dikirim ke layanan Cloud AI agar klasifikasinya lebih akurat. Memerlukan kunci API.</string>
 
+    <!-- Foreground service notifications -->
+    <string name="notif_channel_scan_name">Pemindaian PILAH</string>
+    <string name="notif_channel_scan_desc">Notifikasi progres pemindaian file</string>
+    <string name="notif_scan_title">PILAH sedang memindai…</string>
+    <string name="notif_scan_text">Layar aman dimatikan. Pemindaian tetap berjalan.</string>
+    <string name="notif_classify_title">PILAH mengklasifikasi file…</string>
+    <string name="notif_classify_text">AI sedang menganalisis file Anda di latar belakang.</string>
+
     <!-- API Key step -->
     <string name="screen_api_key_title">Aktifkan AI</string>
     <string name="screen_api_key_subtitle">Masukkan kunci API Claude untuk mengaktifkan analisis mendalam. Kunci disimpan terenkripsi di perangkat Anda.</string>
