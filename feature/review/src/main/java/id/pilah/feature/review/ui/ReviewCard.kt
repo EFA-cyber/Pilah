@@ -113,6 +113,7 @@ private fun ReviewCard(item: ReviewItem, onClick: () -> Unit, onDelete: (() -> U
                     text = buildString {
                         append(formatFileSize(item.file.sizeBytes))
                         item.suggestedFolder?.let { append(" · ").append(it) }
+                        append(" · Skor ${item.classification.importanceScore}")
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -135,12 +136,6 @@ private fun ReviewCard(item: ReviewItem, onClick: () -> Unit, onDelete: (() -> U
                         tint = Color(0xFFD32F2F),
                     )
                 }
-            } else {
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "${item.classification.importanceScore}",
-                    style = MaterialTheme.typography.titleMedium,
-                )
             }
         }
     }

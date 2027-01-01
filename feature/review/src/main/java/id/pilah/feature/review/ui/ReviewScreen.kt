@@ -129,9 +129,7 @@ fun ReviewScreen(
                             targetCategory = targetCategory,
                             onSwiped = { newCategory -> viewModel.correctCategory(item, newCategory) },
                             onClick = { detailItem = item },
-                            onDelete = if (selectedTab == 1) {
-                                { confirmDeleteItem = item }
-                            } else null,
+                            onDelete = { confirmDeleteItem = item },
                         )
                     }
                 }

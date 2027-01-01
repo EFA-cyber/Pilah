@@ -1,5 +1,12 @@
 package id.pilah.feature.review
 
+import android.content.ContentResolver
+import android.content.ContentUris
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import dagger.hilt.android.qualifiers.ApplicationContext
 import id.pilah.core.common.DispatcherProvider
 import id.pilah.core.common.FolderSuggester
 import java.io.File as JavaFile
@@ -23,6 +30,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 class DefaultReviewRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val fileDao: FileDao,
     private val classificationDao: ClassificationDao,
     private val userCorrectionDao: UserCorrectionDao,
@@ -51,9 +59,42 @@ class DefaultReviewRepository @Inject constructor(
     }
 
     override suspend fun deleteFile(item: ReviewItem): Boolean = withContext(dispatchers.io) {
-        val deleted = JavaFile(item.file.path).delete()
+        val deleted = deleteFromDisk(item.file.path)
         if (deleted) fileDao.deleteById(item.file.id)
         deleted
+    }
+
+    private fun deleteFromDisk(path: String): Boolean {
+        // Coba hapus langsung dulu
+        if (JavaFile(path).delete()) return true
+        // Fallback: hapus via MediaStore (Android 10+)
+        return runCatching {
+            val uri = findMediaUri(context.contentResolver, path) ?: return@runCatching false
+            context.contentResolver.delete(uri, null, null) > 0
+        }.getOrDefault(false)
+    }
+
+    private fun findMediaUri(resolver: ContentResolver, path: String): Uri? {
+        val collections = buildList {
+            add(MediaStore.Files.getContentUri("external"))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                add(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL))
+                add(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL))
+                add(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL))
+            }
+        }
+        val projection = arrayOf(MediaStore.MediaColumns._ID)
+        val selection = "${MediaStore.MediaColumns.DATA} = ?"
+        val selectionArgs = arrayOf(path)
+        for (uri in collections) {
+            resolver.query(uri, projection, selection, selectionArgs, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID))
+                    return ContentUris.withAppendedId(uri, id)
+                }
+            }
+        }
+        return null
     }
 
     private fun observeReviewItems(category: FileCategory): Flow<List<ReviewItem>> = combine(
