@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,6 +16,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -23,6 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -49,14 +54,18 @@ fun SettingsScreen(
     val privacyMode by viewModel.privacyMode.collectAsState()
     val hasApiKey by viewModel.hasApiKey.collectAsState()
     val actionLog by viewModel.actionLog.collectAsState()
+    val testResult by viewModel.testResult.collectAsState()
 
     SettingsContent(
         privacyMode = privacyMode,
         hasApiKey = hasApiKey,
         actionLog = actionLog,
+        testResult = testResult,
         onPrivacyModeChange = viewModel::setPrivacyMode,
         onSaveApiKey = viewModel::setApiKey,
         onClearApiKey = viewModel::clearApiKey,
+        onTestConnection = viewModel::testConnection,
+        onClearTestResult = viewModel::clearTestResult,
         onKembali = onKembali,
     )
 }
@@ -66,9 +75,12 @@ private fun SettingsContent(
     privacyMode: PrivacyMode,
     hasApiKey: Boolean,
     actionLog: List<FileAction>,
+    testResult: SettingsViewModel.TestConnectionResult?,
     onPrivacyModeChange: (PrivacyMode) -> Unit,
     onSaveApiKey: (String) -> Unit,
     onClearApiKey: () -> Unit,
+    onTestConnection: () -> Unit,
+    onClearTestResult: () -> Unit,
     onKembali: () -> Unit,
 ) {
     Scaffold(
@@ -135,8 +147,11 @@ private fun SettingsContent(
                 item {
                     ApiKeySection(
                         hasApiKey = hasApiKey,
+                        testResult = testResult,
                         onSaveApiKey = onSaveApiKey,
                         onClearApiKey = onClearApiKey,
+                        onTestConnection = onTestConnection,
+                        onClearTestResult = onClearTestResult,
                     )
                 }
                 item { Spacer(modifier = Modifier.height(24.dp)) }
@@ -197,23 +212,49 @@ private fun PrivacyModeOption(
 @Composable
 private fun ApiKeySection(
     hasApiKey: Boolean,
+    testResult: SettingsViewModel.TestConnectionResult?,
     onSaveApiKey: (String) -> Unit,
     onClearApiKey: () -> Unit,
+    onTestConnection: () -> Unit,
+    onClearTestResult: () -> Unit,
 ) {
-    if (hasApiKey) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+    // Auto-dismiss test result after 8 seconds
+    LaunchedEffect(testResult) {
+        if (testResult is SettingsViewModel.TestConnectionResult.Success ||
+            testResult is SettingsViewModel.TestConnectionResult.Failed
         ) {
-            Text(text = "Kunci API tersimpan.", style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(onClick = onClearApiKey) {
-                Text("Hapus")
-            }
+            kotlinx.coroutines.delay(8_000)
+            onClearTestResult()
         }
-    } else {
-        var apiKeyInput by remember { mutableStateOf("") }
-        Column {
+    }
+
+    Column {
+        if (hasApiKey) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(text = "Kunci API tersimpan ✓", style = MaterialTheme.typography.bodyMedium)
+                Row {
+                    OutlinedButton(
+                        onClick = onTestConnection,
+                        enabled = testResult !is SettingsViewModel.TestConnectionResult.Loading,
+                    ) {
+                        if (testResult is SettingsViewModel.TestConnectionResult.Loading) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Text("Tes")
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedButton(onClick = onClearApiKey) {
+                        Text("Hapus")
+                    }
+                }
+            }
+        } else {
+            var apiKeyInput by remember { mutableStateOf("") }
             OutlinedTextField(
                 value = apiKeyInput,
                 onValueChange = { apiKeyInput = it },
@@ -233,6 +274,29 @@ private fun ApiKeySection(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Simpan")
+            }
+        }
+
+        // Hasil tes koneksi
+        if (testResult != null && testResult !is SettingsViewModel.TestConnectionResult.Loading) {
+            Spacer(modifier = Modifier.height(8.dp))
+            val isSuccess = testResult is SettingsViewModel.TestConnectionResult.Success
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isSuccess) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = if (isSuccess) {
+                        "✓ Terhubung ke Claude API!"
+                    } else {
+                        "✗ Gagal: ${(testResult as SettingsViewModel.TestConnectionResult.Failed).message}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isSuccess) Color(0xFF2E7D32) else Color(0xFFC62828),
+                    modifier = Modifier.padding(12.dp),
+                )
             }
         }
     }

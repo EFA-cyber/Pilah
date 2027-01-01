@@ -18,15 +18,24 @@ class ClaudeCloudClassifier @Inject constructor(
     override suspend fun classify(items: List<CloudClassificationInput>, apiKey: String): List<CloudClassificationResult> {
         if (items.isEmpty()) return emptyList()
 
-        val haikuResults = runBatch(items, apiKey, ClaudeModel.HAIKU, ClassificationSource.CLOUD_HAIKU)
-        val resolved = haikuResults.filter { it.category != FileCategory.AMBIGU }
-        val resolvedIds = resolved.map { it.fileId }.toSet()
+        val allResults = mutableListOf<CloudClassificationResult>()
 
-        val needsEscalation = items.filterNot { it.fileId in resolvedIds }
-        if (needsEscalation.isEmpty()) return resolved
+        // Proses per-chunk agar tidak timeout dan prompt tidak terlalu besar
+        items.chunked(CHUNK_SIZE).forEach { chunk ->
+            val haikuResults = runBatch(chunk, apiKey, ClaudeModel.HAIKU, ClassificationSource.CLOUD_HAIKU)
+            val resolved = haikuResults.filter { it.category != FileCategory.AMBIGU }
+            val resolvedIds = resolved.map { it.fileId }.toSet()
 
-        val sonnetResults = runBatch(needsEscalation, apiKey, ClaudeModel.SONNET, ClassificationSource.CLOUD_SONNET)
-        return resolved + sonnetResults
+            allResults.addAll(resolved)
+
+            val needsEscalation = chunk.filterNot { it.fileId in resolvedIds }
+            if (needsEscalation.isNotEmpty()) {
+                val sonnetResults = runBatch(needsEscalation, apiKey, ClaudeModel.SONNET, ClassificationSource.CLOUD_SONNET)
+                allResults.addAll(sonnetResults)
+            }
+        }
+
+        return allResults
     }
 
     private suspend fun runBatch(
@@ -38,6 +47,10 @@ class ClaudeCloudClassifier @Inject constructor(
         val prompt = ClaudeClassificationPrompt.build(items)
         val response = claudeClient.sendPrompt(apiKey, model, prompt)
         return ClaudeClassificationResponseParser.parse(response, items.map { it.fileId }.toSet(), source)
+    }
+
+    private companion object {
+        const val CHUNK_SIZE = 50
     }
 }
 

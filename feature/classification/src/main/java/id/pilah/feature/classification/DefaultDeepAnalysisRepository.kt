@@ -50,12 +50,13 @@ class DefaultDeepAnalysisRepository @Inject constructor(
             val latestCategoryByFileId = classificationDao.observeLatestPerFile().first()
                 .associate { it.fileId to it.category }
 
-            // AI menganalisis semua file Ambigu — termasuk yang tidak bisa diekstrak teksnya,
-            // menggunakan metadata (ukuran, umur, folder) sebagai konteks klasifikasi.
+            // AI menganalisis file Ambigu, dibatasi MAX_CANDIDATES untuk efisiensi biaya
             val candidates = files.filter { file ->
                 latestCategoryByFileId[file.id] == FileCategory.AMBIGU
-            }
+            }.take(MAX_CANDIDATES)
             if (candidates.isEmpty()) return@runCatching DeepAnalysisResult()
+
+            Log.d(TAG, "Kandidat Ambigu: ${candidates.size} file akan dianalisis AI")
 
             val inputs = candidates.map { file ->
                 val snippet = if (textExtractor.supports(file.type)) {
@@ -106,5 +107,6 @@ class DefaultDeepAnalysisRepository @Inject constructor(
     private companion object {
         const val TAG = "DeepAnalysis"
         const val MAX_SNIPPET_CHARS = 2_000
+        const val MAX_CANDIDATES = 150 // batasi biaya & hindari timeout
     }
 }
